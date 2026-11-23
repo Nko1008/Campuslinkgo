@@ -1,0 +1,283 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusLink - Météo</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header>
+        <div class="header-contenu">
+            <a href="index.html" class="logo">CampusLink</a>
+
+            <nav>
+                <ul>
+                    <li><a href="index.html">Tableau de bord</a></li>
+                    <li><a href="salles.html">Salles</a></li>
+                    <li><a href="equipements.html">Équipements</a></li>
+                    <li><a href="incidents.html">Incidents</a></li>
+                    <li><a href="vie-alentour.html">Vie du campus</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <section>
+            <h1>Météo à Nanterre</h1>
+            <p>Consultez la météo autour du campus Ynov.</p>
+        </section>
+
+        
+<section class="meteo-section">
+    <h2>Météo actuelle</h2>
+
+    <p id="resultat-meteo" aria-live="polite">
+        Chargement de la météo...
+    </p>
+
+    <div class="meteo-cartes" id="meteo-cartes" hidden>
+
+        <article class="meteo-principale">
+            <div>
+                <h3>Actuellement à Nanterre</h3>
+                <p class="meteo-temperature" id="temperature"></p>
+                <p id="description-meteo"></p>
+            </div>
+
+            <span class="meteo-icone" id="icone-meteo"
+                  aria-hidden="true"></span>
+        </article>
+
+        <div class="meteo-details">
+
+            <article class="meteo-detail">
+                <span class="meteo-detail-icone">🌡️</span>
+                <h3>Ressenti</h3>
+                <p id="ressenti"></p>
+            </article>
+
+            <article class="meteo-detail">
+                <span class="meteo-detail-icone">💧</span>
+                <h3>Humidité</h3>
+                <p id="humidite"></p>
+            </article>
+
+<article class="meteo-detail">
+    <span class="meteo-detail-icone">💨</span>
+    <h3>Vent</h3>
+    <p id="vent"></p>
+</article>
+
+</div>
+
+<div class="meteo-actions">
+    <p id="heure-meteo"></p>
+
+    <button type="button" id="bouton-actualiser">
+        🔄 Actualiser la météo
+    </button>
+</div>
+
+</div>
+</section>
+
+
+
+<section class="meteo-previsions">
+    <h2>Prévisions des 5 prochains jours</h2>
+
+    <div id="liste-previsions" class="previsions-grille"
+         aria-live="polite">
+        <p>Chargement des prévisions...</p>
+    </div>
+</section>
+
+
+    </main>
+
+    <script>
+        
+async function chargerMeteo() {
+    
+    const resultat = document.getElementById("resultat-meteo");
+    const cartes = document.getElementById("meteo-cartes");
+
+    resultat.textContent = "Chargement de la météo...";
+    cartes.hidden = true;
+
+    try {
+        const reponse = await fetch("/api/meteo");
+        const donnees = await reponse.json();
+
+        if (!reponse.ok) {
+            throw new Error(donnees.message || "Erreur météo");
+        }
+
+        if (!donnees.current) {
+            throw new Error("Données météo indisponibles");
+        }
+
+        const meteo = donnees.current;
+
+
+const heure = new Date(meteo.time);
+
+document.getElementById("heure-meteo").textContent =
+    "Données météo du " +
+    heure.toLocaleDateString("fr-FR") +
+    " à " +
+    heure.toLocaleTimeString("fr-FR", {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+
+
+        document.getElementById("temperature").textContent =
+            meteo.temperature_2m + " °C";
+
+        document.getElementById("ressenti").textContent =
+            meteo.apparent_temperature + " °C";
+
+        document.getElementById("humidite").textContent =
+            meteo.relative_humidity_2m + " %";
+
+        document.getElementById("vent").textContent =
+            meteo.wind_speed_10m + " km/h";
+
+        const condition = decrireMeteo(meteo.weather_code);
+
+        document.getElementById("description-meteo").textContent =
+            condition.description;
+
+        document.getElementById("icone-meteo").textContent =
+            condition.icone;
+
+        resultat.textContent = "";
+        cartes.hidden = false;
+
+    afficherPrevisions(donnees.daily);
+
+    } catch (erreur) {
+        resultat.textContent = "Erreur : " + erreur.message;
+    }
+}
+
+function decrireMeteo(code) {
+    if (code === 0) {
+        return { description: "Ciel dégagé", icone: "☀️" };
+    }
+
+    if (code >= 1 && code <= 3) {
+        return { description: "Ciel partiellement nuageux", icone: "⛅" };
+    }
+
+    if (code === 45 || code === 48) {
+        return { description: "Brouillard", icone: "🌫️" };
+    }
+
+    if (code >= 51 && code <= 67) {
+        return { description: "Pluie ou bruine", icone: "🌧️" };
+    }
+
+    if (code >= 71 && code <= 77) {
+        return { description: "Neige", icone: "❄️" };
+    }
+
+    if (code >= 80 && code <= 82) {
+        return { description: "Averses", icone: "🌦️" };
+    }
+
+    if (code >= 85 && code <= 86) {
+        return { description: "Averses de neige", icone: "🌨️" };
+    }
+
+    if (code >= 95 && code <= 99) {
+        return { description: "Orage", icone: "⛈️" };
+    }
+
+    return { description: "Météo variable", icone: "🌤️" };
+}
+
+
+function afficherPrevisions(previsions) {
+    const liste = document.getElementById("liste-previsions");
+
+    liste.replaceChildren();
+
+    if (!previsions || !previsions.time) {
+        liste.textContent = "Prévisions indisponibles.";
+        return;
+    }
+
+    for (let i = 0; i < previsions.time.length; i++) {
+        const date = new Date(previsions.time[i] + "T12:00:00");
+
+        const jour = date.toLocaleDateString("fr-FR", {
+            weekday: "short",
+            day: "numeric"
+        });
+
+        const condition = decrireMeteo(previsions.weather_code[i]);
+
+        const carte = document.createElement("article");
+        carte.className = "prevision-carte";
+
+        const titre = document.createElement("h3");
+        titre.textContent = jour;
+
+        const icone = document.createElement("span");
+        icone.className = "prevision-icone";
+        icone.textContent = condition.icone;
+        icone.setAttribute("aria-label", condition.description);
+
+       
+const maximum = document.createElement("p");
+maximum.className = "prevision-max";
+maximum.textContent =
+    Math.round(previsions.temperature_2m_max[i]) + " °C";
+
+const minimum = document.createElement("p");
+minimum.className = "prevision-min";
+minimum.textContent =
+    Math.round(previsions.temperature_2m_min[i]) + " °C";
+
+const labelMax = document.createElement("span");
+labelMax.className = "prevision-label";
+labelMax.textContent = "MAX";
+
+const labelMin = document.createElement("span");
+labelMin.className = "prevision-label";
+labelMin.textContent = "MIN";
+
+carte.append(
+    titre,
+    icone,
+    labelMax,
+    maximum,
+    labelMin,
+    minimum
+);
+
+
+        liste.appendChild(carte);
+    }
+}
+
+
+const boutonActualiser =
+    document.getElementById("bouton-actualiser");
+
+boutonActualiser.addEventListener("click", chargerMeteo);
+
+
+       
+chargerMeteo();
+    </script>
+</body>
+
+</html>
