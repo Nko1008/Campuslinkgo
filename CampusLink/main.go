@@ -109,13 +109,45 @@ type Erreur struct {
 	Message string `json:"message"`
 }
 
+
 func main() {
 	http.HandleFunc("/api/transports/recherche", rechercherTransports)
 	http.HandleFunc("/api/transports/horaires", horairesTransports)
 	http.HandleFunc("/api/transports/proximite", transportsProximite)
 	http.HandleFunc("/api/meteo", obtenirMeteo)
 
-	http.Handle("/", http.FileServer(http.Dir(".")))
+	http.HandleFunc("/transports.html", pageTransports)
+
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.ServeFile(w, r, "index.html")
+			return
+		}
+
+		fichier := http.Dir(".")
+		ouvert, err := fichier.Open(r.URL.Path)
+
+		if err != nil {
+			if os.IsNotExist(err) {
+				contenu, err := os.ReadFile("erreur.html")
+				if err != nil {
+					http.Error(w, "Page introuvable", http.StatusNotFound)
+					return
+				}
+
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusNotFound)
+				w.Write(contenu)
+				return
+			}
+
+			http.Error(w, "Erreur interne du serveur", http.StatusInternalServerError)
+			return
+		}
+
+		ouvert.Close()
+		http.FileServer(http.Dir(".")).ServeHTTP(w, r)
+	})
 
 	fmt.Println("CampusLink est lancé sur http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
@@ -278,9 +310,9 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 	cache.Unlock()
 
 	params := url.Values{}
-	params.Set("distance", "1000")
+	params.Set("distance", "3000")
 	params.Add("type[]", "stop_area")
-	params.Set("count", "20")
+	params.Set("count", "50")
 	params.Set("depth", "2")
 
 	endpoint := "/coverage/fr-idf/coords/" + campusCoord +
