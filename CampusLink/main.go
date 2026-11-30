@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,20 +25,20 @@ var client = &http.Client{
 	Timeout: 15 * time.Second,
 }
 
+// API_TIMEOUT_MS (facultatif) change le délai maximal, en millisecondes.
+// Exemple pour tester le cas « délai dépassé » : API_TIMEOUT_MS=1
+func init() {
+	if v := os.Getenv("API_TIMEOUT_MS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			client.Timeout = time.Duration(n) * time.Millisecond
+		}
+	}
+}
+
 var cache struct {
 	sync.Mutex
 	data      []byte
 	expiresAt time.Time
-}
-
-type Reponse struct {
-	Places []Lieu `json:"places"`
-}
-
-type Lieu struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	StopArea StopArea `json:"stop_area"`
 }
 
 type StopArea struct {
@@ -110,8 +112,32 @@ type Erreur struct {
 }
 
 
+var extensionsAutorisees = map[string]bool{
+	".html": true,
+	".css":  true,
+	".png":  true,
+	".jpg":  true,
+	".jpeg": true,
+	".gif":  true,
+	".svg":  true,
+	".webp": true,
+	".ico":  true,
+}
+
+func pageIntrouvable(w http.ResponseWriter) {
+	contenu, err := os.ReadFile("erreur.html")
+
+	if err != nil {
+		http.Error(w, "Page introuvable", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	w.Write(contenu)
+}
+
 func main() {
-	http.HandleFunc("/api/transports/recherche", rechercherTransports)
 	http.HandleFunc("/api/transports/horaires", horairesTransports)
 	http.HandleFunc("/api/transports/proximite", transportsProximite)
 	http.HandleFunc("/api/meteo", obtenirMeteo)
@@ -124,20 +150,18 @@ func main() {
 			return
 		}
 
-		fichier := http.Dir(".")
-		ouvert, err := fichier.Open(r.URL.Path)
+		// Seuls les types de fichiers publics sont servis :
+		// jamais main.go, go.mod, .env, .git, etc.
+		if !extensionsAutorisees[strings.ToLower(path.Ext(r.URL.Path))] {
+			pageIntrouvable(w)
+			return
+		}
+
+		ouvert, err := http.Dir(".").Open(r.URL.Path)
 
 		if err != nil {
 			if os.IsNotExist(err) {
-				contenu, err := os.ReadFile("erreur.html")
-				if err != nil {
-					http.Error(w, "Page introuvable", http.StatusNotFound)
-					return
-				}
-
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.WriteHeader(http.StatusNotFound)
-				w.Write(contenu)
+				pageIntrouvable(w)
 				return
 			}
 
@@ -220,41 +244,6 @@ func envoyerErreur(w http.ResponseWriter, message string, status int) {
 	})
 }
 
-func rechercherTransports(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		envoyerErreur(w, "Méthode non autorisée", http.StatusMethodNotAllowed)
-		return
-	}
-
-	nom := strings.TrimSpace(r.URL.Query().Get("q"))
-
-	if nom == "" {
-		envoyerErreur(w, "Veuillez saisir le nom d'un arrêt", http.StatusBadRequest)
-		return
-	}
-
-	params := url.Values{}
-	params.Set("q", nom)
-	params.Add("type[]", "stop_area")
-
-	endpoint := "/places?" + params.Encode()
-
-	body, err := effectuerRequete(endpoint)
-	if err != nil {
-		envoyerErreur(w, err.Error(), http.StatusBadGateway)
-		return
-	}
-
-	var resultat Reponse
-
-	if err := json.Unmarshal(body, &resultat); err != nil {
-		envoyerErreur(w, "Impossible de lire les résultats de recherche", http.StatusInternalServerError)
-		return
-	}
-
-	envoyerJSON(w, resultat)
-}
-
 func horairesTransports(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		envoyerErreur(w, "Méthode non autorisée", http.StatusMethodNotAllowed)
@@ -276,7 +265,7 @@ func horairesTransports(w http.ResponseWriter, r *http.Request) {
 
 	body, err := effectuerRequete(endpoint)
 	if err != nil {
-		envoyerErreur(w, err.Error(), http.StatusBadGateway)
+		envoyerErreur(w, err.Error(), statutErreurAPI(err))
 		return
 	}
 
@@ -320,7 +309,7 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 
 	body, err := effectuerRequete(endpoint)
 	if err != nil {
-		envoyerErreur(w, err.Error(), http.StatusBadGateway)
+		envoyerErreur(w, err.Error(), statutErreurAPI(err))
 		return
 	}
 
@@ -330,6 +319,8 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 		envoyerErreur(w, "Impossible de lire les arrêts à proximité", http.StatusInternalServerError)
 		return
 	}
+
+	echecs := 0
 
 	for i := range resultat.PlacesNearby {
 		idArret := resultat.PlacesNearby[i].ID
@@ -348,6 +339,7 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 		bodyLignes, err := effectuerRequete(endpointLignes)
 		if err != nil {
 			log.Printf("Impossible de récupérer les lignes de %s : %v", idArret, err)
+			echecs++
 			continue
 		}
 
@@ -355,6 +347,7 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 
 		if err := json.Unmarshal(bodyLignes, &resultatLignes); err != nil {
 			log.Printf("Erreur de lecture des lignes de %s : %v", idArret, err)
+			echecs++
 			continue
 		}
 
@@ -369,11 +362,13 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		log.Printf("Impossible de récupérer les perturbations : %v", err)
+		echecs++
 	} else {
 		var resultatPerturbations ReponsePerturbations
 
 		if err := json.Unmarshal(bodyPerturbations, &resultatPerturbations); err != nil {
 			log.Printf("Erreur de lecture des perturbations : %v", err)
+			echecs++
 		} else {
 			resultat.Disruptions = resultatPerturbations.Disruptions
 		}
@@ -393,6 +388,13 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 	cache.data = append([]byte(nil), reponse...)
 	cache.expiresAt = time.Now().Add(cacheDuration)
 	cache.Unlock()
+
+	// Copie de secours : enregistrée seulement si tout a été récupéré.
+	if echecs == 0 {
+		if err := sauvegarderSecours(reponse); err != nil {
+			log.Printf("Copie de secours non enregistrée : %v", err)
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Write(reponse)
@@ -421,7 +423,7 @@ func obtenirMeteo(w http.ResponseWriter, r *http.Request) {
 
 	reponse, err := client.Do(requete)
 	if err != nil {
-		envoyerErreur(w, "Impossible de contacter Open-Meteo", http.StatusBadGateway)
+		envoyerErreur(w, "Impossible de contacter Open-Meteo", statutErreurAPI(err))
 		return
 	}
 	defer reponse.Body.Close()

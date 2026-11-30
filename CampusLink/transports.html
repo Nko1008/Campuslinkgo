@@ -79,26 +79,34 @@
             <p class="sur-titre">CampusLink · Vie du campus</p>
             <h1>Transports</h1>
             <p>
-                Recherchez un arrêt, une gare ou une ligne, ou consultez
-                les transports autour du campus.
+                Recherchez un arrêt ou une ligne parmi les transports
+                autour du campus.
             </p>
 
             <form class="recherche-barre recherche-grande" method="get" action="/transports.html" role="search">
-                <label for="q" class="visuellement-cache">Nom d'un arrêt, d'une gare ou d'une ligne</label>
+                <label for="q" class="visuellement-cache">Nom d'un arrêt ou d'une ligne</label>
                 <input type="search" id="q" name="q" value="{{.Q}}" maxlength="100"
-                       placeholder="Arrêt, gare ou ligne : La Défense, Nanterre Université, 304, RER A..."
+                       placeholder="Arrêt ou ligne : Nanterre, 304..."
                        autocomplete="off" required>
                 <button type="submit">Rechercher</button>
             </form>
 
             <p class="tdb-suggestions">
                 Essayez :
-                <a href="/transports.html?q=La%20D%C3%A9fense">La Défense</a> ·
-                <a href="/transports.html?q=Gare%20de%20Lyon">Gare de Lyon</a> ·
-                <a href="/transports.html?q=Saint-Lazare">Saint-Lazare</a>
+                <a href="/transports.html?q=Nanterre">Nanterre</a> ·
+                <a href="/transports.html?q=304">304</a>
                 {{if .Q}} · <a class="lien-campus" href="/transports.html">Revenir au campus</a>{{end}}
             </p>
         </section>
+
+        {{if .ModeSecours}}
+        <p class="tdb-notice" role="alert">
+            Mode secours : l'API des transports est momentanément indisponible.
+            Les données affichées sont une copie enregistrée le {{.DateSecours}}
+            et peuvent ne plus être à jour ; les prochains passages ne sont
+            pas disponibles.
+        </p>
+        {{end}}
 
         <div class="tdb-grille">
 
@@ -140,28 +148,16 @@
                     {{end}}
 
                     {{if .Recherche}}
-                        {{if or .Stations .LignesTrouvees}}
-                        <h3 class="tdb-sous-titre">Résultats pour « {{.Q}} »</h3>
-
-                        {{if .Stations}}
-                        <div class="stations-liste">
-                            {{range .Stations}}
-                            <a class="station-chip{{if .Active}} station-active{{end}}" href="{{.Lien}}">{{.Nom}}</a>
-                            {{end}}
-                        </div>
-                        {{end}}
-
                         {{if .LignesTrouvees}}
+                        <h3 class="tdb-sous-titre">Lignes correspondant à « {{.Q}} »</h3>
                         <div class="badges-lignes tdb-resultats-lignes">
                             {{range .LignesTrouvees}}
                             <a class="badge-ligne" href="{{.Lien}}" title="{{.Arret}}" aria-label="Ligne {{.Code}}, arrêt {{.Arret}}">{{.Code}}</a>
                             {{end}}
                         </div>
                         {{end}}
-                        {{end}}
                     {{end}}
 
-                    {{if not .Stations}}
                     <h3 class="tdb-sous-titre" id="liste-arrets">Catalogue des arrêts à proximité</h3>
                     <form class="tdb-filtres" method="get" action="/transports.html#liste-arrets">
                         {{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}
@@ -199,7 +195,6 @@
                         <button type="submit">Appliquer les filtres</button>
                     </form>
                     <p class="tdb-aide">{{.TotalArrets}} arrêt(s) correspondent à ces critères.</p>
-                    {{end}}
 
                     {{if .Arrets}}
                     <ul class="tdb-arrets">
@@ -210,19 +205,24 @@
                                 <span class="tdb-arret-modes">
                                     {{range .Modes}}<span class="tdb-tag">{{.}}</span>{{end}}
                                 </span>
+                                {{if .Lignes}}
+                                <div class="badges-lignes">
+                                    {{range .Lignes}}
+                                    <a class="badge-ligne" href="{{.Lien}}" title="{{.Arret}}" aria-label="Ligne {{.Code}}, arrêt {{.Arret}}">{{.Code}}</a>
+                                    {{end}}
+                                </div>
+                                {{end}}
                             </div>
                             {{if .Distance}}<span class="tdb-distance">{{.Distance}}</span>{{end}}
                         </li>
                         {{end}}
                     </ul>
-                    {{if not .Stations}}
                     <nav class="tdb-pagination" aria-label="Pagination des arrêts">
                         {{if .AUnePageAvant}}<a href="{{.LienPrecedent}}">← Précédent</a>{{else}}<span></span>{{end}}
                         <span>Page {{.Page}} / {{.Pages}}</span>
                         {{if .AUnePageApres}}<a href="{{.LienSuivant}}">Suivant →</a>{{else}}<span></span>{{end}}
                     </nav>
-                    {{end}}
-                    {{else if not .Stations}}
+                    {{else}}
                     <p class="tdb-vide">Aucun arrêt ne correspond à ces filtres.</p>
                     {{end}}
 
@@ -336,6 +336,7 @@
             </section>
         </div>
 
+        <p class="copyright">Sources des données : Île-de-France Mobilités (PRIM) et Open-Meteo.</p>
         <p class="copyright">© 2026 CampusLink - Tous droits réservés.</p>
     </footer>
 

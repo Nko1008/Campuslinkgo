@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -125,13 +124,59 @@
             </div>
         </section>
 
+     
+
         <section class="dashboard">
-            <h2>Pour aller plus loin</h2>
+            <h2>Journal de bord : trois décisions techniques</h2>
+            <div class="cards">
+                <article>
+                    <h3>1. Programmer nous-mêmes la recherche, les filtres, le tri et la pagination</h3>
+                    <p>
+                        Nous récupérons les arrêts autour du campus, puis nous les
+                        traitons en Go. Pourquoi : c'est ce que demande le sujet, et
+                        cela permet de combiner recherche, filtres, tri et pagination
+                        dans une seule adresse (par exemple
+                        ?q=nanterre&amp;mode=Bus&amp;tri=nom&amp;page=2), sans refaire
+                        un appel à l'API pour chaque critère.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>2. Un cache, une copie de secours et des erreurs précises</h3>
+                    <p>
+                        Connaître les lignes de chaque arrêt demande un appel à l'API
+                        par arrêt, avec une courte pause pour respecter ses limites :
+                        cela dure une dizaine de secondes. Nous gardons donc le résultat
+                        5 minutes en mémoire et nous l'enregistrons aussi dans un fichier.
+                        Si l'API tombe, le site affiche cette copie avec un bandeau qui
+                        le signale. Un délai dépassé renvoie une erreur 504, toute autre
+                        panne une erreur 502.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>3. La sécurité dès le départ</h3>
+                    <p>
+                        La clé de l'API est lue dans une variable d'environnement et
+                        n'est jamais dans le dépôt. Les paramètres de l'adresse sont
+                        comparés à une liste de valeurs autorisées (sinon, erreur 400),
+                        les pages sont générées avec html/template, et le serveur ne
+                        sert que les fichiers HTML, CSS et les images, jamais le code
+                        source.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <section class="dashboard">
+            <h2>Avec une semaine de plus</h2>
             <article>
                 <p>
-                    Nous pourrions approfondir les fonctionnalités de recherche,
-                    enrichir les informations disponibles et améliorer
-                    encore l'expérience utilisateur.
+                    Nous écririons des tests automatisés en Go (go test) pour la
+                    recherche, les filtres et la pagination. Nous mutualiserions
+                    l'en-tête et le pied de page dans un gabarit commun, au lieu de
+                    les recopier dans chaque page. Nous ajouterions aussi une fiche
+                    détaillée pour chaque arrêt et une liste de favoris.
                 </p>
             </article>
         </section>
@@ -148,6 +193,7 @@
                 <h2>Réseaux</h2>
                 <p>CampusLink</p>
             </section>
+            <p>Sources des données : Île-de-France Mobilités (PRIM) et Open-Meteo.</p>
             <p>© 2026 CampusLink - Tous droits réservés</p>
         </div>
     </footer>

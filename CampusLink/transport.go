@@ -30,12 +30,6 @@ type ArretVue struct {
 	Lignes   []LigneVue
 }
 
-type StationVue struct {
-	Nom    string
-	Lien   string
-	Active bool
-}
-
 type PassageVue struct {
 	Ligne     string
 	Direction string
@@ -67,6 +61,8 @@ type VuePage struct {
 	DistanceMax    string
 	Tri            string
 	ParPage        string
+	ModeSecours    bool
+	DateSecours    string
 	TotalArrets    int
 	Page           int
 	Pages          int
@@ -76,7 +72,6 @@ type VuePage struct {
 	AUnePageApres  bool
 	Recherche      bool
 	Message        string
-	Stations       []StationVue
 	LignesTrouvees []LigneVue
 	Titre          string
 
@@ -269,15 +264,11 @@ func graphiqueModes(arrets []ArretProximite) template.HTML {
 	return template.HTML(svg.String())
 }
 
-func lienLigne(q, station, bloc, idArret, code string) string {
+func lienLigne(q, bloc, idArret, code string) string {
 	v := url.Values{}
 
 	if q != "" {
 		v.Set("q", q)
-
-		if station != "" {
-			v.Set("station", station)
-		}
 	}
 
 	v.Set("bloc", bloc)
@@ -308,48 +299,6 @@ func lienRATP(l Ligne, idArret, nom string) string {
 	v.Set("cur", "1")
 
 	return "https://www.maligneratp.fr/s?" + v.Encode()
-}
-
-func chercherStations(q string) ([]Lieu, error) {
-	params := url.Values{}
-	params.Set("q", q)
-	params.Add("type[]", "stop_area")
-
-	body, err := effectuerRequete("/places?" + params.Encode())
-
-	if err != nil {
-		return nil, err
-	}
-
-	var rep Reponse
-
-	if err := json.Unmarshal(body, &rep); err != nil {
-		return nil, err
-	}
-
-	if len(rep.Places) > 6 {
-		rep.Places = rep.Places[:6]
-	}
-
-	return rep.Places, nil
-}
-
-func lignesStation(id string) ([]Ligne, error) {
-	body, err := effectuerRequete(
-		"/stop_areas/" + url.PathEscape(id) + "/lines?depth=2",
-	)
-
-	if err != nil {
-		return nil, err
-	}
-
-	var rep ReponseLignes
-
-	if err := json.Unmarshal(body, &rep); err != nil {
-		return nil, err
-	}
-
-	return rep.Lines, nil
 }
 
 func horairesLigne(idArret, code string, max int) ([]PassageVue, error) {
@@ -457,7 +406,7 @@ func chercherLignesCampus(arrets []ArretProximite, q string) []LigneVue {
 			res = append(res, LigneVue{
 				Code:  l.Code,
 				Arret: p.Name,
-				Lien:  lienLigne("", "", bloc, p.ID, l.Code),
+				Lien:  lienLigne(q, bloc, p.ID, l.Code),
 			})
 
 			if len(res) >= 12 {
@@ -649,6 +598,29 @@ func arretAvecMode(p ArretProximite, mode string) bool {
 	return false
 }
 
+// arretCorrespond : recherche faite en Go, sans tenir compte des majuscules,
+// sur le nom de l'arrêt, puis sur le code et le nom de ses lignes.
+func arretCorrespond(p ArretProximite, q string) bool {
+	ql := strings.ToLower(strings.TrimSpace(q))
+
+	if ql == "" {
+		return true
+	}
+
+	if strings.Contains(strings.ToLower(p.Name), ql) {
+		return true
+	}
+
+	for _, l := range p.StopArea.Lines {
+		if strings.Contains(strings.ToLower(l.Code), ql) ||
+			strings.Contains(strings.ToLower(l.Name), ql) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func lienPageTransports(q, mode, distance, tri, par string, page int) string {
 	v := url.Values{}
 
@@ -678,7 +650,6 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	station := strings.TrimSpace(r.URL.Query().Get("station"))
 	arretID := strings.TrimSpace(r.URL.Query().Get("arret"))
 	ligne := strings.TrimSpace(r.URL.Query().Get("ligne"))
 	bloc := r.URL.Query().Get("bloc")
@@ -703,8 +674,7 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 	page, errPage := strconv.Atoi(pageTexte)
 
 	if len(q) > 100 || len(ligne) > 30 ||
-		len(station) > 100 || len(arretID) > 100 ||
-		(station != "" && !strings.HasPrefix(station, "stop_area:")) ||
+		len(arretID) > 100 ||
 		(arretID != "" && !strings.HasPrefix(arretID, "stop_area:")) ||
 		(bloc != "" && bloc != "bus" && bloc != "trains") ||
 		(mode != "" && mode != "Bus" && mode != "Tramway" && mode != "Train" && mode != "Métro") ||
@@ -721,19 +691,33 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 
 	var data ReponseProximite
 
+	modeSecours := false
+	dateSecours := ""
+
 	if rec.Code != http.StatusOK ||
 		json.Unmarshal(rec.Body.Bytes(), &data) != nil {
 
 		log.Printf("ERREUR TRANSPORTS : statut %d, réponse : %s",
 			rec.Code, rec.Body.String())
 
-		if q == "" {
+		// Mode secours : on affiche la dernière copie enregistrée.
+		copie, date, err := lireSecours()
+
+		if err != nil {
+			if rec.Code == http.StatusGatewayTimeout {
+				http.Error(w, "Le service de transports met trop de temps à répondre",
+					http.StatusGatewayTimeout)
+				return
+			}
+
 			http.Error(w, "Le service de transports est indisponible",
 				http.StatusBadGateway)
 			return
 		}
 
-		data = ReponseProximite{}
+		data = copie
+		modeSecours = true
+		dateSecours = date
 	}
 
 	vue := VuePage{
@@ -743,75 +727,21 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 		Tri:         tri,
 		ParPage:     parPage,
 		Page:        page,
+
+		ModeSecours: modeSecours,
+		DateSecours: dateSecours,
 	}
 
 	arrets := data.PlacesNearby
 	vue.Titre = "Autour du campus Ynov Nanterre"
 
-	stationChoisie := ""
-	stationTrouvee := false
-
 	if q != "" {
 		vue.Recherche = true
 		vue.LignesTrouvees = chercherLignesCampus(data.PlacesNearby, q)
-
-		lieux, err := chercherStations(q)
-
-		switch {
-		case err != nil:
-			log.Printf("ERREUR RECHERCHE : %v", err)
-			vue.Message = "La recherche de stations est momentanément indisponible."
-
-		case len(lieux) == 0:
-			if len(vue.LignesTrouvees) > 0 {
-				vue.Message = "Aucune station trouvée, mais des lignes correspondent."
-			} else {
-				vue.Message = "Aucun résultat : affichage des transports autour du campus."
-			}
-
-		default:
-			choisi := lieux[0]
-
-			for _, l := range lieux {
-				if l.ID == station {
-					choisi = l
-				}
-			}
-
-			for _, l := range lieux {
-				v := url.Values{}
-				v.Set("q", q)
-				v.Set("station", l.ID)
-
-				vue.Stations = append(vue.Stations, StationVue{
-					Nom:    l.Name,
-					Lien:   "/transports.html?" + v.Encode(),
-					Active: l.ID == choisi.ID,
-				})
-			}
-
-			lignes, err := lignesStation(choisi.ID)
-
-			if err != nil {
-				log.Printf("ERREUR LIGNES STATION : %v", err)
-				vue.Message = "Impossible de récupérer les lignes de cette station."
-			} else {
-				stationChoisie = choisi.ID
-				stationTrouvee = true
-
-				arrets = []ArretProximite{{
-					ID:       choisi.ID,
-					Name:     choisi.Name,
-					StopArea: StopArea{Lines: lignes},
-				}}
-
-				vue.Titre = choisi.Name
-			}
-		}
 	}
 
 	lien := func(bloc, idArret, code string) string {
-		return lienLigne(q, stationChoisie, bloc, idArret, code)
+		return lienLigne(q, bloc, idArret, code)
 	}
 
 	fermer := "/transports.html"
@@ -819,10 +749,6 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		v := url.Values{}
 		v.Set("q", q)
-
-		if stationChoisie != "" {
-			v.Set("station", stationChoisie)
-		}
 
 		fermer += "?" + v.Encode()
 	}
@@ -854,102 +780,140 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 	vue.NbLignes = len(lignesDistinctes)
 	vue.Graphique = graphiqueModes(arrets)
 
-	if !stationTrouvee {
-		arretsFiltres := make([]ArretProximite, 0, len(arrets))
+	arretsFiltres := make([]ArretProximite, 0, len(arrets))
 
-		for _, p := range arrets {
-			if mode != "" && !arretAvecMode(p, mode) {
+	for _, p := range arrets {
+		if q != "" && !arretCorrespond(p, q) {
+			continue
+		}
+
+		if mode != "" && !arretAvecMode(p, mode) {
+			continue
+		}
+
+		if distanceMax != "" {
+			m := distanceEnMetres(p)
+			limite, _ := strconv.Atoi(distanceMax)
+
+			if m < 0 || m > limite {
+				continue
+			}
+		}
+
+		arretsFiltres = append(arretsFiltres, p)
+	}
+
+	if tri == "nom" {
+		sort.SliceStable(arretsFiltres, func(i, j int) bool {
+			return strings.ToLower(arretsFiltres[i].Name) < strings.ToLower(arretsFiltres[j].Name)
+		})
+	} else {
+		sort.SliceStable(arretsFiltres, func(i, j int) bool {
+			a, b := distanceEnMetres(arretsFiltres[i]), distanceEnMetres(arretsFiltres[j])
+
+			if a < 0 {
+				return false
+			}
+
+			if b < 0 {
+				return true
+			}
+
+			return a < b
+		})
+	}
+
+	vue.TotalArrets = len(arretsFiltres)
+	par, _ := strconv.Atoi(parPage)
+	vue.Pages = (len(arretsFiltres) + par - 1) / par
+
+	if vue.Pages == 0 {
+		vue.Pages = 1
+	}
+
+	if page > vue.Pages {
+		page = vue.Pages
+		vue.Page = page
+	}
+
+	debut := (page - 1) * par
+	fin := debut + par
+
+	if debut > len(arretsFiltres) {
+		debut = len(arretsFiltres)
+	}
+
+	if fin > len(arretsFiltres) {
+		fin = len(arretsFiltres)
+	}
+
+	for _, p := range arretsFiltres[debut:fin] {
+		a := ArretVue{
+			Nom:      p.Name,
+			Distance: distanceTexte(p),
+		}
+
+		modes := map[string]bool{}
+
+		for _, l := range p.StopArea.Lines {
+			if m := modeDeLigne(l); m != "Autre" {
+				modes[libelleMode(m)] = true
+			}
+		}
+
+		for m := range modes {
+			a.Modes = append(a.Modes, m)
+		}
+
+		sort.Strings(a.Modes)
+
+		vus := map[string]bool{}
+
+		for _, l := range p.StopArea.Lines {
+			if l.Code == "" {
 				continue
 			}
 
-			if distanceMax != "" {
-				m := distanceEnMetres(p)
-				limite, _ := strconv.Atoi(distanceMax)
+			cible := ""
 
-				if m < 0 || m > limite {
-					continue
-				}
+			switch modeDeLigne(l) {
+			case "Bus", "Tramway":
+				cible = "bus"
+			case "Train", "Métro":
+				cible = "trains"
+			default:
+				continue
 			}
 
-			arretsFiltres = append(arretsFiltres, p)
-		}
+			if vus[cible+l.Code] {
+				continue
+			}
 
-		if tri == "nom" {
-			sort.SliceStable(arretsFiltres, func(i, j int) bool {
-				return strings.ToLower(arretsFiltres[i].Name) < strings.ToLower(arretsFiltres[j].Name)
-			})
-		} else {
-			sort.SliceStable(arretsFiltres, func(i, j int) bool {
-				a, b := distanceEnMetres(arretsFiltres[i]), distanceEnMetres(arretsFiltres[j])
+			vus[cible+l.Code] = true
 
-				if a < 0 {
-					return false
-				}
-
-				if b < 0 {
-					return true
-				}
-
-				return a < b
+			a.Lignes = append(a.Lignes, LigneVue{
+				Code:  l.Code,
+				Arret: p.Name,
+				Lien:  lien(cible, p.ID, l.Code),
 			})
 		}
 
-		vue.TotalArrets = len(arretsFiltres)
-		par, _ := strconv.Atoi(parPage)
-		vue.Pages = (len(arretsFiltres) + par - 1) / par
+		sort.Slice(a.Lignes, func(i, j int) bool {
+			return a.Lignes[i].Code < a.Lignes[j].Code
+		})
 
-		if vue.Pages == 0 {
-			vue.Pages = 1
-		}
+		vue.Arrets = append(vue.Arrets, a)
+	}
 
-		if page > vue.Pages {
-			page = vue.Pages
-			vue.Page = page
-		}
+	vue.AUnePageAvant = page > 1
+	vue.AUnePageApres = page < vue.Pages
 
-		debut := (page - 1) * par
-		fin := debut + par
+	if vue.AUnePageAvant {
+		vue.LienPrecedent = lienPageTransports(q, mode, distanceMax, tri, parPage, page-1)
+	}
 
-		if debut > len(arretsFiltres) {
-			debut = len(arretsFiltres)
-		}
-
-		if fin > len(arretsFiltres) {
-			fin = len(arretsFiltres)
-		}
-
-		for _, p := range arretsFiltres[debut:fin] {
-			a := ArretVue{
-				Nom:      p.Name,
-				Distance: distanceTexte(p),
-			}
-
-			modes := map[string]bool{}
-
-			for _, l := range p.StopArea.Lines {
-				if m := modeDeLigne(l); m != "Autre" {
-					modes[libelleMode(m)] = true
-				}
-			}
-
-			for m := range modes {
-				a.Modes = append(a.Modes, m)
-			}
-
-			sort.Strings(a.Modes)
-			vue.Arrets = append(vue.Arrets, a)
-		}
-
-		vue.AUnePageAvant = page > 1
-		vue.AUnePageApres = page < vue.Pages
-
-		if vue.AUnePageAvant {
-			vue.LienPrecedent = lienPageTransports(q, mode, distanceMax, tri, parPage, page-1)
-		}
-
-		if vue.AUnePageApres {
-			vue.LienSuivant = lienPageTransports(q, mode, distanceMax, tri, parPage, page+1)
-		}
+	if vue.AUnePageApres {
+		vue.LienSuivant = lienPageTransports(q, mode, distanceMax, tri, parPage, page+1)
 	}
 
 	busArret, busCode, busAuto := "", "", false
