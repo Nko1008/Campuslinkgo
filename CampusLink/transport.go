@@ -598,8 +598,6 @@ func arretAvecMode(p ArretProximite, mode string) bool {
 	return false
 }
 
-// arretCorrespond : recherche faite en Go, sans tenir compte des majuscules,
-// sur le nom de l'arrêt, puis sur le code et le nom de ses lignes.
 func arretCorrespond(p ArretProximite, q string) bool {
 	ql := strings.ToLower(strings.TrimSpace(q))
 
@@ -700,7 +698,6 @@ func pageTransports(w http.ResponseWriter, r *http.Request) {
 		log.Printf("ERREUR TRANSPORTS : statut %d, réponse : %s",
 			rec.Code, rec.Body.String())
 
-		// Mode secours : on affiche la dernière copie enregistrée.
 		copie, date, err := lireSecours()
 
 		if err != nil {

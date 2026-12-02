@@ -25,8 +25,6 @@ var client = &http.Client{
 	Timeout: 15 * time.Second,
 }
 
-// API_TIMEOUT_MS (facultatif) change le délai maximal, en millisecondes.
-// Exemple pour tester le cas « délai dépassé » : API_TIMEOUT_MS=1
 func init() {
 	if v := os.Getenv("API_TIMEOUT_MS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
@@ -150,8 +148,6 @@ func main() {
 			return
 		}
 
-		// Seuls les types de fichiers publics sont servis :
-		// jamais main.go, go.mod, .env, .git, etc.
 		if !extensionsAutorisees[strings.ToLower(path.Ext(r.URL.Path))] {
 			pageIntrouvable(w)
 			return
@@ -389,7 +385,6 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 	cache.expiresAt = time.Now().Add(cacheDuration)
 	cache.Unlock()
 
-	// Copie de secours : enregistrée seulement si tout a été récupéré.
 	if echecs == 0 {
 		if err := sauvegarderSecours(reponse); err != nil {
 			log.Printf("Copie de secours non enregistrée : %v", err)
