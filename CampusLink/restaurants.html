@@ -1,0 +1,412 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Restaurants - CampusLink</title>
+
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/restaurants.css">
+</head>
+
+<body>
+
+    <header class="restaurants-header">
+        <h1>CampusLink</h1>
+
+        <nav>
+            <a href="/">Accueil</a>
+            <a href="/vie-alentour.html">Vie du campus</a>
+            <a href="/restaurants">Restaurants</a>
+        </nav>
+    </header>
+
+    <main class="restaurants-page">
+
+        <section class="restaurants-introduction">
+            <h1>Trouver un restaurant</h1>
+
+            <p>
+                Découvrez les restaurants à proximité
+                dans les villes de France.
+            </p>
+        </section>
+
+        <section class="restaurants-recherche">
+
+            <form action="/restaurants" method="GET"
+                  class="restaurants-formulaire">
+
+                <div class="restaurants-champ">
+                    <label for="ville">Ville</label>
+
+                    <input type="text"
+                           id="ville"
+                           name="ville"
+                           value="{{.Ville}}"
+                           placeholder="Paris, Lyon, Lille..."
+                           required>
+                </div>
+
+                <div class="restaurants-champ">
+                    <label for="nom">Nom du restaurant</label>
+
+                    <input type="text"
+                           id="nom"
+                           name="nom"
+                           value="{{.Nom}}"
+                           placeholder="Rechercher un restaurant">
+                </div>
+
+                <div class="restaurants-champ">
+                    <label for="cuisine">Type de cuisine</label>
+
+                    <select id="cuisine" name="cuisine">
+
+                        <option value="">
+                            Toutes les cuisines
+                        </option>
+
+                        <option value="french"
+                            {{if eq .Cuisine "french"}}selected{{end}}>
+                            Française
+                        </option>
+
+                        <option value="italian"
+                            {{if eq .Cuisine "italian"}}selected{{end}}>
+                            Italienne
+                        </option>
+
+                        <option value="pizza"
+                            {{if eq .Cuisine "pizza"}}selected{{end}}>
+                            Pizza
+                        </option>
+
+                        <option value="japanese"
+                            {{if eq .Cuisine "japanese"}}selected{{end}}>
+                            Japonaise
+                        </option>
+
+                        <option value="chinese"
+                            {{if eq .Cuisine "chinese"}}selected{{end}}>
+                            Chinoise
+                        </option>
+
+                        <option value="indian"
+                            {{if eq .Cuisine "indian"}}selected{{end}}>
+                            Indienne
+                        </option>
+
+                        <option value="african"
+                            {{if eq .Cuisine "african"}}selected{{end}}>
+                            Africaine
+                        </option>
+
+                        <option value="burger"
+                            {{if eq .Cuisine "burger"}}selected{{end}}>
+                            Burger
+                        </option>
+
+                        <option value="kebab"
+                            {{if eq .Cuisine "kebab"}}selected{{end}}>
+                            Kebab
+                        </option>
+
+                        <option value="vegetarian"
+                            {{if eq .Cuisine "vegetarian"}}selected{{end}}>
+                            Végétarienne
+                        </option>
+
+                    </select>
+                </div>
+
+                <div class="restaurants-champ">
+                    <label for="rayon">
+                        Rayon de recherche (en mètres)
+                    </label>
+
+                    <input type="number"
+                           id="rayon"
+                           name="rayon"
+                           min="500"
+                           max="10000"
+                           value="{{.Rayon}}"
+                           required>
+                </div>
+
+                <div class="restaurants-champ">
+                    <label for="tri">Trier par</label>
+
+                    <select id="tri" name="tri">
+
+                        <option value="distance"
+                            {{if eq .Tri "distance"}}selected{{end}}>
+                            Proximité
+                        </option>
+
+                        <option value="nom"
+                            {{if eq .Tri "nom"}}selected{{end}}>
+                            Nom : A à Z
+                        </option>
+
+                    </select>
+                </div>
+
+                <button type="submit"
+                        class="restaurants-bouton">
+                    Rechercher
+                </button>
+
+                <a href="/restaurants"
+                   class="restaurants-reinitialiser">
+                    Réinitialiser
+                </a>
+
+            </form>
+
+        </section>
+
+        {{if .Erreur}}
+
+            <div class="restaurants-erreur" role="alert">
+                {{.Erreur}}
+            </div>
+
+        {{else if .RechercheEffectuee}}
+
+            <section class="restaurants-resultats">
+
+                <h2>Résultats à {{.Ville}}</h2>
+
+                <p>
+                    {{.Pagination.TotalResultats}}
+                    restaurant(s) trouvé(s)
+                </p>
+
+                <!-- Graphique SVG dynamique -->
+
+                {{if .Graphique.Barres}}
+
+                <section class="restaurants-graphique">
+
+                    <h3>Répartition des restaurants par cuisine</h3>
+
+                    <p>
+                        Les huit types de cuisine les plus
+                        représentés dans les résultats.
+                    </p>
+
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         viewBox="0 0 {{.Graphique.Largeur}} {{.Graphique.Hauteur}}"
+                         width="100%"
+                         role="img"
+                         aria-labelledby="titre-graphique-cuisines">
+
+                        <title id="titre-graphique-cuisines">
+                            Nombre de restaurants par cuisine
+                        </title>
+
+                        {{range .Graphique.Barres}}
+
+                        <text x="10"
+                              y="{{.TexteY}}"
+                              font-size="13"
+                              fill="#163047">
+
+                            {{cuisineFr .Cuisine}}
+
+                        </text>
+
+                        <rect x="220"
+                              y="{{.Y}}"
+                              width="{{.Largeur}}"
+                              height="26"
+                              rx="5"
+                              fill="#2563eb">
+
+                            <title>
+                                {{cuisineFr .Cuisine}} : {{.Nombre}} restaurant(s)
+                            </title>
+
+                        </rect>
+
+                        <text x="660"
+                              y="{{.TexteY}}"
+                              font-size="14"
+                              font-weight="bold"
+                              fill="#163047">
+
+                            {{.Nombre}}
+
+                        </text>
+
+                        {{end}}
+
+                    </svg>
+
+                    <p>
+                        Un restaurant peut proposer plusieurs
+                        types de cuisine.
+                    </p>
+
+                </section>
+
+                {{end}}
+
+                <!-- Liste des restaurants -->
+
+                <div class="restaurants-grille">
+
+                    {{range .Pagination.Restaurants}}
+
+                    <article class="restaurant-carte">
+
+                        <h3>{{.Tags.Nom}}</h3>
+
+                        <p class="restaurant-distance">
+                            {{distance .}}
+                        </p>
+
+                        <p>
+                            <strong>Cuisine :</strong>
+
+                            {{if .Tags.Cuisine}}
+                                {{cuisineFr .Tags.Cuisine}}
+                            {{else}}
+                                Non renseignée
+                            {{end}}
+                        </p>
+
+                        <p>
+                            <strong>Adresse :</strong>
+
+                            {{if $adresse := adresse .}}
+                                {{$adresse}}
+                            {{else}}
+                                Non renseignée
+                            {{end}}
+                        </p>
+
+                        <p>
+                            <strong>Horaires :</strong>
+
+                            {{if .Tags.Horaires}}
+                                {{.Tags.Horaires}}
+                            {{else}}
+                                Non renseignés
+                            {{end}}
+                        </p>
+
+                        <p>
+                            <strong>Téléphone :</strong>
+
+                            {{if $telephone := telephone .}}
+                                {{$telephone}}
+                            {{else}}
+                                Non renseigné
+                            {{end}}
+                        </p>
+
+                        {{if $site := siteWeb .}}
+
+                            <a href="{{$site}}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="restaurant-site">
+
+                                Visiter le site web
+
+                            </a>
+
+                        {{end}}
+
+                    </article>
+
+                    {{else}}
+
+                    <p class="restaurants-aucun">
+                        Aucun restaurant ne correspond
+                        à votre recherche.
+                    </p>
+
+                    {{end}}
+
+                </div>
+
+                {{if gt .Pagination.TotalPages 1}}
+
+                <nav class="restaurants-pagination"
+                     aria-label="Pagination des restaurants">
+
+                    {{if .Pagination.APrecedente}}
+
+                    <a href="/restaurants?ville={{urlquery .Ville}}&amp;nom={{urlquery .Nom}}&amp;cuisine={{urlquery .Cuisine}}&amp;rayon={{.Rayon}}&amp;tri={{.Tri}}&amp;page={{.Pagination.PagePrecedente}}">
+
+                        Précédent
+
+                    </a>
+
+                    {{end}}
+
+                    <span>
+                        Page {{.Pagination.PageActuelle}}
+                        sur {{.Pagination.TotalPages}}
+                    </span>
+
+                    {{if .Pagination.ASuivante}}
+
+                    <a href="/restaurants?ville={{urlquery .Ville}}&amp;nom={{urlquery .Nom}}&amp;cuisine={{urlquery .Cuisine}}&amp;rayon={{.Rayon}}&amp;tri={{.Tri}}&amp;page={{.Pagination.PageSuivante}}">
+
+                        Suivant
+
+                    </a>
+
+                    {{end}}
+
+                </nav>
+
+                {{end}}
+
+            </section>
+
+        {{else}}
+
+            <section class="restaurants-bienvenue">
+
+                <h2>Explorez les restaurants</h2>
+
+                <p>
+                    Saisissez une ville pour commencer
+                    votre recherche.
+                </p>
+
+            </section>
+
+        {{end}}
+
+    </main>
+
+    <footer class="restaurants-footer">
+
+        <p>CampusLink — Restaurants</p>
+
+        <p>
+            Données :
+
+            <a href="https://www.openstreetmap.org/copyright"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                © OpenStreetMap contributors
+
+            </a>
+
+            — Licence ODbL
+        </p>
+
+    </footer>
+
+</body>
+</html>
