@@ -109,7 +109,6 @@ type Erreur struct {
 	Message string `json:"message"`
 }
 
-
 var extensionsAutorisees = map[string]bool{
 	".html": true,
 	".css":  true,
@@ -138,7 +137,7 @@ func pageIntrouvable(w http.ResponseWriter) {
 func main() {
 	http.HandleFunc("/api/transports/horaires", horairesTransports)
 	http.HandleFunc("/api/transports/proximite", transportsProximite)
-	http.HandleFunc("/api/meteo", obtenirMeteo)
+	http.HandleFunc("/meteo.html", afficherPageMeteo)
 
 	http.HandleFunc("/transports.html", pageTransports)
 
@@ -393,48 +392,4 @@ func transportsProximite(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Write(reponse)
-}
-
-func obtenirMeteo(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		envoyerErreur(w, "Méthode non autorisée", http.StatusMethodNotAllowed)
-		return
-	}
-
-	adresseAPI := "https://api.open-meteo.com/v1/forecast?" +
-		"latitude=48.8924&longitude=2.2067" +
-		"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
-		"&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-		"&forecast_days=5" +
-		"&timezone=Europe%2FParis"
-
-	requete, err := http.NewRequestWithContext(
-		r.Context(), http.MethodGet, adresseAPI, nil,
-	)
-	if err != nil {
-		envoyerErreur(w, "Impossible de préparer la requête météo", http.StatusInternalServerError)
-		return
-	}
-
-	reponse, err := client.Do(requete)
-	if err != nil {
-		envoyerErreur(w, "Impossible de contacter Open-Meteo", statutErreurAPI(err))
-		return
-	}
-	defer reponse.Body.Close()
-
-	if reponse.StatusCode != http.StatusOK {
-		envoyerErreur(w, "Erreur du service météo", http.StatusBadGateway)
-		return
-	}
-
-	var donnees map[string]interface{}
-
-	err = json.NewDecoder(reponse.Body).Decode(&donnees)
-	if err != nil {
-		envoyerErreur(w, "Impossible de lire les données météo", http.StatusBadGateway)
-		return
-	}
-
-	envoyerJSON(w, donnees)
 }
