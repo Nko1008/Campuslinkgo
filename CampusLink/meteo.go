@@ -49,6 +49,7 @@ type PageMeteo struct {
 	Heure       string
 	Previsions  []PrevisionMeteo
 	Erreur      string
+	Graphique   GraphiqueMeteo
 }
 
 // Convertit un code météo en description et en icône.
@@ -188,7 +189,7 @@ func afficherPageMeteo(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-
+	page.Graphique = creerGraphiqueMeteo(page.Previsions)
 	// Chargement du template HTML.
 	tmpl, err := template.ParseFiles("meteo.html")
 	if err != nil {
@@ -206,4 +207,102 @@ func afficherPageMeteo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(statut)
 	w.Write(contenu.Bytes())
+}
+
+// Coordonnées et températures d'un point du graphique.
+type PointMeteo struct {
+	X    int
+	YMax int
+	YMin int
+	Max  int
+	Min  int
+	Jour string
+}
+
+// Graduation de l'axe vertical.
+type GraduationMeteo struct {
+	Y      int
+	Valeur int
+}
+
+// Données nécessaires à la construction du SVG.
+type GraphiqueMeteo struct {
+	Points      []PointMeteo
+	Graduations []GraduationMeteo
+	CourbeMax   string
+	CourbeMin   string
+}
+
+// Calcule les coordonnées du graphique à partir des prévisions.
+func creerGraphiqueMeteo(previsions []PrevisionMeteo) GraphiqueMeteo {
+	var graphique GraphiqueMeteo
+
+	if len(previsions) == 0 {
+		return graphique
+	}
+
+	minimum := previsions[0].Min
+	maximum := previsions[0].Max
+
+	// Recherche des températures extrêmes.
+	for _, p := range previsions {
+		if p.Min < minimum {
+			minimum = p.Min
+		}
+
+		if p.Max > maximum {
+			maximum = p.Max
+		}
+	}
+
+	// Adaptation de l'échelle aux températures.
+	bas := int(math.Floor(float64(minimum-1)/5)) * 5
+	haut := int(math.Ceil(float64(maximum+1)/5)) * 5
+
+	// Convertit une température en coordonnée verticale.
+	calculerY := func(temperature int) int {
+		return 240 - (temperature-bas)*180/(haut-bas)
+	}
+
+	// Création des graduations.
+	for valeur := bas; valeur <= haut; valeur += 5 {
+		graphique.Graduations = append(
+			graphique.Graduations,
+			GraduationMeteo{
+				Y:      calculerY(valeur),
+				Valeur: valeur,
+			},
+		)
+	}
+
+	diviseur := len(previsions) - 1
+	if diviseur == 0 {
+		diviseur = 1
+	}
+
+	// Calcul des points des deux courbes.
+	for i, p := range previsions {
+		x := 80 + i*640/diviseur
+
+		point := PointMeteo{
+			X:    x,
+			YMax: calculerY(p.Max),
+			YMin: calculerY(p.Min),
+			Max:  p.Max,
+			Min:  p.Min,
+			Jour: p.Jour,
+		}
+
+		graphique.Points = append(graphique.Points, point)
+
+		graphique.CourbeMax += fmt.Sprintf(
+			"%d,%d ", point.X, point.YMax,
+		)
+
+		graphique.CourbeMin += fmt.Sprintf(
+			"%d,%d ", point.X, point.YMin,
+		)
+	}
+
+	return graphique
 }

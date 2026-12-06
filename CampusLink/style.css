@@ -2881,3 +2881,39 @@ a.transport-ligne:hover {
 .pagination { display: flex; gap: 1rem; align-items: center; margin: 1.5rem 0; }
 details { margin: 1rem 0; }
 summary { cursor: pointer; font-weight: bold; }
+
+/* Graphique des températures */
+
+.meteo-graphique {
+    margin-top: 40px;
+    margin-bottom: 40px;
+    padding: 25px;
+    background: #151929;
+    border: 1px solid #30364d;
+    border-radius: 16px;
+}
+
+.meteo-graphique svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 1000px;
+    margin: 20px auto 0;
+}
+
+.graphique-legende {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 25px;
+    margin-top: 20px;
+    font-size: 14px;
+}
+
+.legende-max {
+    color: #ec38c5;
+}
+
+.legende-min {
+    color: #22d3ee;
+}

@@ -136,7 +136,71 @@
 
             </div>
         </section>
+<section class="meteo-graphique">
 
+    <h2>Évolution des températures</h2>
+
+    <div class="graphique-legende">
+        <span class="legende-max">● Température maximale</span>
+        <span class="legende-min">● Température minimale</span>
+    </div>
+
+    <svg viewBox="0 0 800 300"
+         role="img"
+         aria-label="Évolution des températures minimales et maximales">
+
+        <!-- Graduations du graphique -->
+        {{range .Graphique.Graduations}}
+
+        <line x1="50" y1="{{.Y}}"
+              x2="750" y2="{{.Y}}"
+              stroke="#383d50"
+              stroke-dasharray="5 5"/>
+
+        <text x="35" y="{{.Y}}"
+              fill="#aeb8cb"
+              font-size="12"
+              text-anchor="end">
+            {{.Valeur}}°
+        </text>
+
+        {{end}}
+
+        <!-- Courbe des températures maximales -->
+        <polyline
+            points="{{.Graphique.CourbeMax}}"
+            fill="none"
+            stroke="#ec38c5"
+            stroke-width="3"/>
+
+        <!-- Courbe des températures minimales -->
+        <polyline
+            points="{{.Graphique.CourbeMin}}"
+            fill="none"
+            stroke="#22d3ee"
+            stroke-width="3"/>
+
+        <!-- Points et dates -->
+        {{range .Graphique.Points}}
+
+        <circle cx="{{.X}}" cy="{{.YMax}}"
+                r="5" fill="#ec38c5"/>
+
+        <circle cx="{{.X}}" cy="{{.YMin}}"
+                r="5" fill="#22d3ee"/>
+
+        <text x="{{.X}}" y="280"
+              fill="#aeb8cb"
+              font-size="14"
+              text-anchor="middle">
+            {{.Jour}}
+        </text>
+
+        {{end}}
+
+    </svg>
+
+</section>
         {{end}}
 
     </main>
