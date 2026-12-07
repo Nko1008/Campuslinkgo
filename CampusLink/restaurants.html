@@ -9,18 +9,32 @@
 
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/restaurants.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 </head>
 
 <body>
 
-    <header class="restaurants-header">
-        <h1>CampusLink</h1>
+    <header>
 
-        <nav>
-            <a href="/">Accueil</a>
-            <a href="/vie-alentour.html">Vie du campus</a>
-            <a href="/restaurants">Restaurants</a>
-        </nav>
+        <div class="header-contenu">
+
+            <a href="index.html" class="logo" aria-label="CampusLink, accueil">
+                CampusLink
+            </a>
+
+            <nav aria-label="Navigation principale">
+                <ul>
+                    <li><a href="index.html">Tableau de bord</a></li>
+                    <li><a href="salles.html">Salles</a></li>
+                    <li><a href="equipements.html">Équipements</a></li>
+                    <li><a href="incidents.html">Incidents</a></li>
+                    <li><a href="vie-alentour.html">Vie du campus</a></li>
+                    <li><a href="apropos.html">À propos</a></li>
+                </ul>
+            </nav>
+
+        </div>
+
     </header>
 
     <main class="restaurants-page">
@@ -309,6 +323,15 @@
                             {{end}}
                         </p>
 
+                        {{if and .Type (gt .ID 0)}}
+
+                            <a href="/restaurant-detail?type={{urlquery .Type}}&amp;id={{.ID}}"
+                               class="restaurant-site">
+                                Voir le détail
+                            </a>
+
+                        {{end}}
+
                         {{if $site := siteWeb .}}
 
                             <a href="{{$site}}"
@@ -388,22 +411,69 @@
 
     </main>
 
-    <footer class="restaurants-footer">
+    <footer>
 
-        <p>CampusLink — Restaurants</p>
+        <div class="footer-contenu">
+
+            <section>
+                <h2>Nous joindre</h2>
+
+                <p>
+                    <a href="tel:+33100000000">
+                        01 00 00 00 00
+                    </a>
+                </p>
+
+                <p>
+                    <a href="mailto:contact@campuslink.fr">
+                        contact@campuslink.fr
+                    </a>
+                </p>
+            </section>
+
+            <section>
+                <h2>Réseaux</h2>
+
+                <div class="logos">
+
+                    <a
+                        href="https://www.instagram.com/"
+                        aria-label="CampusLink sur Instagram"
+                    >
+                        <img
+                            src="https://img.magnific.com/vecteurs-premium/icone-logo-vectoriel-instagram-logotype-medias-sociaux_901408-392.jpg?semt=ais_hybrid&w=740&q=80"
+                            alt="Instagram"
+                        >
+                    </a>
+
+                    <a
+                        href="mailto:contact@campuslink.fr"
+                        aria-label="Envoyer un email à CampusLink"
+                    >
+                        <img
+                            src="https://static.vecteezy.com/ti/vecteur-libre/p1/13948544-logo-gmail-sur-fond-blanc-transparent-gratuit-vectoriel.jpg"
+                            alt="Gmail"
+                        >
+                    </a>
+
+                </div>
+
+            </section>
+
+        </div>
 
         <p>
-            Données :
-
+            Sources : Nominatim et Overpass API —
             <a href="https://www.openstreetmap.org/copyright"
                target="_blank"
                rel="noopener noreferrer">
-
                 © OpenStreetMap contributors
-
             </a>
+            — Licence ODbL.
+        </p>
 
-            — Licence ODbL
+        <p class="copyright">
+            © 2026 CampusLink - Tous droits réservés.
         </p>
 
     </footer>

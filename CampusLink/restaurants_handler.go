@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -112,6 +113,7 @@ func init() {
 	}
 	http.HandleFunc("/restaurants", gestionnaire)
 	http.HandleFunc("/restaurants.html", gestionnaire)
+	http.HandleFunc("/restaurant-detail", restaurantDetailHandler)
 }
 
 type DonneesPageRestaurants struct {
@@ -192,21 +194,59 @@ func afficherPageRestaurants(w http.ResponseWriter, r *http.Request, recuperer f
 		http.Error(w, "Méthode non autorisée", http.StatusMethodNotAllowed)
 		return
 	}
-	parametres := r.URL.Query()
+	// Les valeurs par défaut ne s'appliquent qu'aux paramètres absents.
+	errParametres := r.ParseForm()
+	parametres := r.Form
 	ville := strings.TrimSpace(parametres.Get("ville"))
 	nom := strings.TrimSpace(parametres.Get("nom"))
 	cuisine := strings.TrimSpace(parametres.Get("cuisine"))
-	tri := parametres.Get("tri")
-	if tri != "nom" {
-		tri = "distance"
+	tri := "distance"
+	rayon := 1500
+	page := 1
+	messageErreur := ""
+
+	if errParametres != nil {
+		messageErreur = "Paramètres de recherche invalides."
 	}
-	rayon, err := strconv.Atoi(parametres.Get("rayon"))
-	if err != nil || rayon < 500 || rayon > 10000 {
-		rayon = 1500
+	for cle, valeurs := range parametres {
+		switch cle {
+		case "ville", "nom", "cuisine", "tri", "rayon", "page":
+		default:
+			messageErreur = "Paramètre de recherche inconnu."
+		}
+		if len(valeurs) != 1 {
+			messageErreur = "Un paramètre ne peut être fourni plusieurs fois."
+		}
 	}
-	page, err := strconv.Atoi(parametres.Get("page"))
-	if err != nil || page < 1 {
-		page = 1
+	if parametres.Has("ville") && ville == "" {
+		messageErreur = "Veuillez saisir une ville."
+	}
+	if parametres.Has("tri") {
+		tri = parametres.Get("tri")
+		if tri != "nom" && tri != "distance" {
+			messageErreur = "Le tri doit être nom ou distance."
+		}
+	}
+	if parametres.Has("rayon") {
+		valeur, err := strconv.Atoi(parametres.Get("rayon"))
+		if err != nil || valeur < 500 || valeur > 10000 {
+			messageErreur = "Le rayon doit être compris entre 500 et 10000 mètres."
+		} else {
+			rayon = valeur
+		}
+	}
+	if parametres.Has("page") {
+		valeur, err := strconv.Atoi(parametres.Get("page"))
+		if err != nil || valeur < 1 {
+			messageErreur = "Le numéro de page doit être un entier positif."
+		} else {
+			page = valeur
+		}
+	}
+	switch cuisine {
+	case "", "french", "italian", "pizza", "japanese", "chinese", "indian", "african", "burger", "kebab", "vegetarian":
+	default:
+		messageErreur = "Type de cuisine invalide."
 	}
 	donnees := DonneesPageRestaurants{
 		Ville:      ville,
@@ -217,10 +257,16 @@ func afficherPageRestaurants(w http.ResponseWriter, r *http.Request, recuperer f
 		Pagination: paginerRestaurants(nil, 1, restaurantsParPage),
 	}
 	statut := http.StatusOK
-	if ville != "" {
+	if messageErreur != "" {
+		donnees.Erreur = messageErreur
+		statut = http.StatusBadRequest
+	} else if ville != "" {
 		donnees.RechercheEffectuee = true
 		resultat, err := recuperer(ville, rayon)
-		if err != nil {
+		if errors.Is(err, errVilleIntrouvable) {
+			donnees.Erreur = "Ville introuvable. Vérifiez le nom de la ville."
+			statut = http.StatusNotFound
+		} else if err != nil {
 			log.Printf("Erreur recherche restaurants : %v", err)
 			donnees.Erreur = "Impossible de récupérer les restaurants. Vérifiez la ville ou réessayez."
 			statut = http.StatusBadGateway
@@ -251,6 +297,68 @@ func afficherPageRestaurants(w http.ResponseWriter, r *http.Request, recuperer f
 	err = modele.Execute(&contenu, donnees)
 	if err != nil {
 		http.Error(w, "Impossible d'afficher les restaurants", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(statut)
+	contenu.WriteTo(w)
+}
+
+// --- Fiche individuelle du restaurant ---
+
+type DonneesDetailRestaurant struct {
+	Detail DetailRestaurant
+	Erreur string
+}
+
+func restaurantDetailHandler(w http.ResponseWriter, r *http.Request) {
+	afficherDetailRestaurant(w, r, recupererDetailRestaurant)
+}
+
+// La fonction de récupération est un paramètre pour permettre des tests locaux.
+func afficherDetailRestaurant(w http.ResponseWriter, r *http.Request, recuperer func(string, int64) (DetailRestaurant, error)) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "Méthode non autorisée", http.StatusMethodNotAllowed)
+		return
+	}
+
+	donnees := DonneesDetailRestaurant{}
+	statut := http.StatusOK
+	parametres := r.URL.Query()
+	typeOSM := parametres.Get("type")
+	id, err := strconv.ParseInt(parametres.Get("id"), 10, 64)
+
+	if err != nil || id <= 0 || (typeOSM != "node" && typeOSM != "way" && typeOSM != "relation") {
+		statut = http.StatusBadRequest
+		donnees.Erreur = "Identifiant ou type de restaurant invalide."
+	} else {
+		detail, err := recuperer(typeOSM, id)
+		switch {
+		case errors.Is(err, errIdentifiantRestaurantInvalide):
+			statut = http.StatusBadRequest
+			donnees.Erreur = "Identifiant du restaurant invalide."
+		case errors.Is(err, errRestaurantIntrouvable):
+			statut = http.StatusNotFound
+			donnees.Erreur = "Ce restaurant est introuvable."
+		case err != nil:
+			log.Printf("Erreur fiche restaurant : %v", err)
+			statut = http.StatusBadGateway
+			donnees.Erreur = "Le service de détail est indisponible. Réessayez plus tard."
+		default:
+			donnees.Detail = detail
+		}
+	}
+
+	fonctions := template.FuncMap{"cuisineFr": cuisineFr}
+	modele, err := template.New("restaurant-detail.html").Funcs(fonctions).ParseFiles("restaurant-detail.html")
+	if err != nil {
+		http.Error(w, "Impossible de charger la fiche du restaurant", http.StatusInternalServerError)
+		return
+	}
+	var contenu bytes.Buffer
+	if err := modele.Execute(&contenu, donnees); err != nil {
+		http.Error(w, "Impossible d'afficher la fiche du restaurant", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

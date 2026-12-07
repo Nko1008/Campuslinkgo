@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -57,8 +58,9 @@
                 <article>
                     <h3>Découvrir les alentours</h3>
                     <p>
-                        Donner accès aux informations sur les transports
-                        et les services autour du campus.
+                        Donner accès aux informations sur les transports,
+                        la météo et les restaurants à proximité,
+                        ainsi qu'aux services autour du campus.
                     </p>
                 </article>
             </div>
@@ -108,9 +110,10 @@
                 <article>
                     <h3>Des API externes</h3>
                     <p>
-                        Le projet utilise des services externes
-                        pour récupérer des informations utiles,
-                        notamment sur les transports et la météo.
+                        Le projet utilise PRIM pour les transports,
+                        Open-Meteo pour les prévisions météorologiques,
+                        ainsi que Nominatim et Overpass pour la recherche
+                        de restaurants.
                     </p>
                 </article>
 
@@ -119,18 +122,63 @@
                     <p>
                         Les données sont récupérées et traitées
                         par le serveur Go avant leur affichage.
+                        Les modèles HTML sont générés avec html/template.
                     </p>
                 </article>
             </div>
         </section>
 
-     
+        <section class="dashboard">
+            <h2>Les API utilisées</h2>
+            <div class="cards">
+                <article>
+                    <h3>PRIM</h3>
+                    <p>
+                        L'API d'Île-de-France Mobilités permet
+                        de récupérer les arrêts, les lignes,
+                        les horaires et les perturbations
+                        des transports.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>Open-Meteo</h3>
+                    <p>
+                        Cette API permet de consulter les conditions
+                        météorologiques actuelles et les prévisions
+                        pour Nanterre.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>Nominatim</h3>
+                    <p>
+                        Nominatim permet de convertir le nom d'une ville
+                        en coordonnées géographiques et de récupérer
+                        les informations détaillées d'un restaurant
+                        grâce à son identifiant OpenStreetMap.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>Overpass API</h3>
+                    <p>
+                        Overpass permet de rechercher les restaurants
+                        présents autour des coordonnées géographiques
+                        obtenues avec Nominatim, dans un rayon choisi
+                        par l'utilisateur.
+                    </p>
+                </article>
+            </div>
+        </section>
 
         <section class="dashboard">
             <h2>Journal de bord : trois décisions techniques</h2>
+
             <div class="cards">
                 <article>
                     <h3>1. Programmer nous-mêmes la recherche, les filtres, le tri et la pagination</h3>
+
                     <p>
                         Nous récupérons les arrêts autour du campus, puis nous les
                         traitons en Go. Pourquoi : c'est ce que demande le sujet, et
@@ -139,30 +187,128 @@
                         ?q=nanterre&amp;mode=Bus&amp;tri=nom&amp;page=2), sans refaire
                         un appel à l'API pour chaque critère.
                     </p>
+
+                    <p>
+                        Le module Restaurants applique également le traitement
+                        des résultats en Go. Il permet de rechercher un restaurant
+                        par son nom, de filtrer par cuisine, de trier par nom ou
+                        par distance et de naviguer entre les pages de résultats.
+                    </p>
+
+                    <p>
+                        Un graphique SVG généré côté serveur permet également
+                        de visualiser la répartition des restaurants
+                        selon les types de cuisine.
+                    </p>
                 </article>
 
                 <article>
                     <h3>2. Un cache, une copie de secours et des erreurs précises</h3>
+
                     <p>
                         Connaître les lignes de chaque arrêt demande un appel à l'API
                         par arrêt, avec une courte pause pour respecter ses limites :
                         cela dure une dizaine de secondes. Nous gardons donc le résultat
                         5 minutes en mémoire et nous l'enregistrons aussi dans un fichier.
                         Si l'API tombe, le site affiche cette copie avec un bandeau qui
-                        le signale. Un délai dépassé renvoie une erreur 504, toute autre
-                        panne une erreur 502.
+                        le signale. Pour les transports, un délai dépassé peut renvoyer
+                        une erreur 504 et une autre panne une erreur 502.
+                    </p>
+
+                    <p>
+                        Pour les restaurants, nous utilisons un cache de
+                        10 minutes afin d'éviter de répéter inutilement
+                        les mêmes recherches auprès des API externes.
+                    </p>
+
+                    <p>
+                        Un serveur Overpass de secours permet de poursuivre
+                        certaines recherches lorsque le serveur principal
+                        rencontre une panne temporaire.
+                    </p>
+
+                    <p>
+                        Le module Restaurants distingue les paramètres
+                        invalides (HTTP 400), les villes ou restaurants
+                        introuvables (HTTP 404) et les services externes
+                        indisponibles (HTTP 502).
+                    </p>
+
+                    <p>
+                        Ces choix permettent de réduire les temps de réponse,
+                        de limiter les appels aux API et d'améliorer
+                        la robustesse de l'application.
                     </p>
                 </article>
 
                 <article>
                     <h3>3. La sécurité dès le départ</h3>
+
                     <p>
-                        La clé de l'API est lue dans une variable d'environnement et
-                        n'est jamais dans le dépôt. Les paramètres de l'adresse sont
-                        comparés à une liste de valeurs autorisées (sinon, erreur 400),
-                        les pages sont générées avec html/template, et le serveur ne
-                        sert que les fichiers HTML, CSS et les images, jamais le code
-                        source.
+                        La clé de l'API PRIM est lue dans une variable
+                        d'environnement et n'est jamais inscrite directement
+                        dans le code source. Les paramètres de l'adresse sont
+                        contrôlés, les pages sont générées avec html/template,
+                        et le serveur ne sert que les fichiers HTML, CSS
+                        et les images autorisés, jamais le code source.
+                    </p>
+
+                    <p>
+                        Pour les restaurants, le serveur vérifie notamment
+                        le rayon de recherche, le numéro de page, le type
+                        de cuisine et le mode de tri.
+                    </p>
+
+                    <p>
+                        Les identifiants des restaurants et les types
+                        d'objets OpenStreetMap sont également contrôlés
+                        avant tout appel à l'API de détail.
+                    </p>
+
+                    <p>
+                        Ces vérifications permettent d'éviter les requêtes
+                        invalides et de limiter les erreurs côté serveur.
+                    </p>
+                </article>
+            </div>
+        </section>
+
+        <section class="dashboard">
+            <h2>Tests et validation</h2>
+
+            <div class="cards">
+                <article>
+                    <h3>Tests automatisés</h3>
+                    <p>
+                        Le module Restaurants dispose de tests automatisés
+                        en Go permettant de vérifier notamment la recherche,
+                        les filtres, le tri, la pagination, le cache
+                        et le traitement des réponses des API.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>Tests de concurrence</h3>
+                    <p>
+                        La commande go test -race permet de détecter
+                        les problèmes liés aux accès simultanés
+                        aux données partagées.
+                    </p>
+
+                    <p>
+                        Une exécution réalisée le 7 décembre 2026,
+                        avec les tests directs facultatifs des API Restaurants
+                        désactivés, a réussi sans erreur de concurrence signalée.
+                    </p>
+                </article>
+
+                <article>
+                    <h3>Tests des erreurs HTTP</h3>
+                    <p>
+                        Des vérifications ont été réalisées dans le navigateur
+                        et avec la commande curl pour tester les recherches
+                        valides, les paramètres incorrects, les ressources
+                        inexistantes et l'indisponibilité des API.
                     </p>
                 </article>
             </div>
@@ -172,14 +318,25 @@
             <h2>Avec une semaine de plus</h2>
             <article>
                 <p>
-                    Nous écririons des tests automatisés en Go (go test) pour la
-                    recherche, les filtres et la pagination. Nous mutualiserions
-                    l'en-tête et le pied de page dans un gabarit commun, au lieu de
-                    les recopier dans chaque page. Nous ajouterions aussi une fiche
-                    détaillée pour chaque arrêt et une liste de favoris.
+                    Nous renforcerions la couverture des tests automatisés
+                    en Go, notamment pour les fonctionnalités qui ne sont
+                    pas encore suffisamment testées.
+                </p>
+
+                <p>
+                    Nous mutualiserions l'en-tête et le pied de page
+                    dans un gabarit commun, au lieu de les recopier
+                    dans chaque page.
+                </p>
+
+                <p>
+                    Nous ajouterions aussi une fiche détaillée
+                    pour chaque arrêt de transport et une liste
+                    de favoris.
                 </p>
             </article>
         </section>
+
     </main>
 
     <footer>
@@ -189,11 +346,57 @@
                 <p><a href="tel:+33100000000">01 00 00 00 00</a></p>
                 <p><a href="mailto:contact@campuslink.fr">contact@campuslink.fr</a></p>
             </section>
+
             <section>
                 <h2>Réseaux</h2>
                 <p>CampusLink</p>
             </section>
-            <p>Sources des données : Île-de-France Mobilités (PRIM) et Open-Meteo.</p>
+
+            <section>
+                <h2>Sources des données</h2>
+
+                <p>
+                    <a href="https://prim.iledefrance-mobilites.fr/"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Île-de-France Mobilités (PRIM)
+                    </a>
+                </p>
+
+                <p>
+                    <a href="https://open-meteo.com/"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Open-Meteo
+                    </a>
+                </p>
+
+                <p>
+                    <a href="https://nominatim.org/"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Nominatim
+                    </a>
+                </p>
+
+                <p>
+                    <a href="https://wiki.openstreetmap.org/wiki/Overpass_API"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Overpass API
+                    </a>
+                </p>
+
+                <p>
+                    <a href="https://www.openstreetmap.org/copyright"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        © OpenStreetMap contributors
+                    </a>
+                    — Licence ODbL.
+                </p>
+            </section>
+
             <p>© 2026 CampusLink - Tous droits réservés</p>
         </div>
     </footer>
