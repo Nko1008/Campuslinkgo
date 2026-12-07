@@ -1,131 +1,182 @@
-# Campuslinkgo
+# CampusLink
 
-Projet **FR01 - HTML/CSS** réalisé dans le cadre du Bachelor 1 Informatique.
+CampusLink est une application web de services destinée à faciliter la vie sur un campus. Elle rassemble dans une interface unique des informations pratiques sur les locaux, les équipements, les incidents, les transports, la météo et les restaurants à proximité.
 
-## Présentation
+L'interface adopte un thème sombre avec des accents néon. Le projet est développé en Go pour le serveur et utilise HTML/CSS pour les pages web.
 
-CampusLink est une interface web permettant de consulter différentes informations liées au campus et de faciliter la vie étudiante.
+## Fonctionnalités
 
-Le projet propose plusieurs fonctionnalités :
+- **Tableau de bord** : page d'accueil et accès rapide aux différentes rubriques du campus.
+- **Salles** : consultation des informations relatives aux salles.
+- **Équipements** : consultation des équipements du campus.
+- **Incidents** : consultation des incidents, affichage d'une fiche détaillée et accès au formulaire de déclaration.
+- **Vie du campus** : informations sur les services et lieux situés autour du campus.
+- **Restaurants** : recherche de restaurants par ville, filtrage par nom et type de cuisine, tri par distance ou par nom, pagination et répartition des cuisines.
+- **Transports** : recherche de transports et d'arrêts proches, consultation des horaires et affichage des informations sur les lignes et les perturbations.
+- **Météo** : conditions météorologiques actuelles et prévisions sur cinq jours pour Nanterre.
+- **À propos** : présentation du projet.
+- **Page d'erreur** : page personnalisée lorsque la ressource demandée est introuvable.
 
-- Consulter les informations des salles.
-- Découvrir les équipements disponibles.
-- Consulter les incidents déclarés.
-- Afficher le détail d'un incident.
-- Déclarer un nouvel incident.
-- Consulter les transports à proximité du campus et rechercher des arrêts en Île-de-France.
+## Technologies utilisées
 
-## Les différentes pages
+- **Go** : serveur HTTP, récupération et traitement des données, gestion des routes et des modèles HTML.
+- **HTML5** : structure des pages.
+- **CSS3** : mise en forme et identité visuelle.
+- **API Île-de-France Mobilités (PRIM / Navitia)** : données relatives aux transports.
+- **Open-Meteo** : données météorologiques et prévisions.
+- **OpenStreetMap / Overpass API** : recherche de restaurants et de lieux à proximité.
+- **Nominatim** : recherche des coordonnées géographiques d'une ville pour les recherches de restaurants.
 
-Le projet présente plusieurs écrans :
+## Prérequis
 
-- **Tableau de bord** : page d'accueil et accès aux différentes fonctionnalités.
-- **Salles** : consultation des salles du campus.
-- **Équipements** : consultation des équipements disponibles.
-- **Incidents** : affichage des incidents déclarés.
-- **Détail d'un incident** : consultation des informations détaillées d'un incident.
-- **Déclaration d'un incident** : formulaire permettant de signaler un problème.
-- **Transports** : recherche d'arrêts, consultation des lignes de transport, des prochains passages et des perturbations.
+- Go installé sur la machine. La version déclarée dans `go.mod` est Go **1.27.1**.
+- Une clé d'accès à l'API PRIM d'Île-de-France Mobilités pour utiliser les fonctionnalités de transport.
+- Une connexion Internet pour interroger les services externes.
+
+## Installation
+
+1. Télécharger ou cloner le dépôt GitHub.
+2. Ouvrir un terminal dans le dossier du projet, à l'emplacement du fichier `go.mod`.
+3. Configurer la clé API des transports dans une variable d'environnement nommée `PRIM_API_KEY`.
+
+### Configuration de la clé API
+
+Sous **Windows PowerShell** :
+
+```powershell
+$env:PRIM_API_KEY="VOTRE_CLE_API"
+```
+
+Sous **Linux / macOS** :
+
+```bash
+export PRIM_API_KEY="VOTRE_CLE_API"
+```
+
+Remplacez `VOTRE_CLE_API` par votre propre clé. Ne publiez pas cette clé dans le dépôt GitHub et ne l'inscrivez pas directement dans le code source.
 
 ## Lancement du projet
 
-Le projet utilise un serveur développé en Go. Il est donc nécessaire d'avoir Go installé sur son ordinateur.
+Depuis le dossier qui contient `main.go` et `go.mod`, exécuter :
 
-Pour lancer le projet :
-
-1. Ouvrir le dossier `CampusLink` dans Visual Studio Code.
-2. Ouvrir un terminal dans ce dossier.
-3. Lancer la commande :
-
-```powershell
+```bash
 go run .
 ```
 
-4. Ouvrir le lien suivant dans un navigateur :
+Lorsque le serveur démarre correctement, le terminal indique l'adresse suivante :
 
 ```text
 http://localhost:8080
 ```
 
-Le serveur doit rester actif pendant toute l'utilisation du site.
+Ouvrir cette adresse dans un navigateur pour accéder au tableau de bord CampusLink.
 
-**Important :** il ne faut pas ouvrir directement les fichiers HTML avec le navigateur. Les pages doivent être consultées à travers le serveur Go pour que les fonctionnalités utilisant les routes API puissent fonctionner correctement.
+Pour arrêter le serveur, utiliser `Ctrl + C` dans le terminal.
 
-## Technologies utilisées
+## Routes principales
 
-- **HTML** : structure des différentes pages.
-- **CSS** : mise en forme et présentation de l'interface.
-- **Flexbox** : organisation des éléments.
-- **CSS Grid** : création des mises en page.
-- **Media Queries** : adaptation aux différentes tailles d'écran.
-- **JavaScript** : gestion des interactions et des requêtes vers les API.
-- **Go** : création du serveur web et gestion des requêtes côté serveur.
-- **API PRIM – Île-de-France Mobilités** : récupération des informations sur les transports en commun.
+| Adresse | Description |
+|---|---|
+| `/` | Tableau de bord |
+| `/index.html` | Tableau de bord |
+| `/salles.html` | Salles |
+| `/equipements.html` | Équipements |
+| `/incidents.html` | Liste des incidents |
+| `/incident-detail.html` | Détail d'un incident |
+| `/declarer-incident.html` | Déclaration d'un incident |
+| `/vie-alentour.html` | Vie du campus |
+| `/apropos.html` | À propos |
+| `/erreur.html` | Page d'erreur personnalisée |
+| `/transports.html` | Recherche et consultation des transports |
+| `/meteo.html` | Météo et prévisions |
+| `/restaurants` ou `/restaurants.html` | Recherche de restaurants |
 
-## Arborescence
+### Routes de données des transports
+
+| Route | Description |
+|---|---|
+| `/api/transports/proximite` | Récupération des arrêts et informations de transport à proximité du campus |
+| `/api/transports/horaires` | Récupération des horaires de transport |
+
+La page des transports accepte notamment des paramètres de recherche et de filtrage : `q`, `arret`, `ligne`, `bloc`, `mode`, `distance`, `tri`, `par` et `page`.
+
+### Paramètres de recherche des restaurants
+
+La page `/restaurants` accepte notamment les paramètres suivants :
+
+- `ville` : ville dans laquelle effectuer la recherche ;
+- `nom` : filtre sur le nom du restaurant ;
+- `cuisine` : filtre sur le type de cuisine ;
+- `rayon` : rayon de recherche en mètres ;
+- `tri` : tri par distance ou par nom ;
+- `page` : numéro de page des résultats.
+
+Exemple :
+
+```text
+http://localhost:8080/restaurants?ville=Nanterre&rayon=1500&tri=distance
+```
+
+## Organisation des fichiers
 
 ```text
 CampusLink/
-├── index.html
-├── salles.html
-├── equipements.html
-├── incidents.html
-├── incident-detail.html
-├── declarer-incident.html
-├── transports.html
-├── style.css
-├── main.go
-└── go.mod
-├── vie-alentour.html
-├── meteo.html
-├── restaurants.html
+├── data/
+│   └── proximite.json          # Données locales de secours pour les transports
+├── apropos.html                # Présentation du projet
+├── declarer-incident.html      # Formulaire de déclaration d'incident
+├── equipements.html            # Page des équipements
+├── erreur.html                 # Page d'erreur personnalisée
+├── incident-detail.html        # Détail d'un incident
+├── incidents.html              # Liste des incidents
+├── index.html                  # Tableau de bord
+├── meteo.go                    # Récupération et préparation des données météo
+├── meteo.html                  # Page météo
+├── restaurants.go              # Recherche et traitement des restaurants
+├── restaurants.css             # Styles propres à la page restaurants
+├── restaurants.html            # Affichage des restaurants
+├── restaurants_handler.go      # Gestionnaire HTTP de la page restaurants
+├── restaurants_test.go         # Tests du module restaurants
+├── salles.html                 # Page des salles
+├── secours.go                  # Gestion des données de secours
+├── style.css                   # Feuille de style principale
+├── transport.go                # Gestion des données et pages de transport
+├── transports.html             # Page des transports
+├── vie-alentour.html           # Page de la vie autour du campus
+├── main.go                     # Point d'entrée et serveur HTTP
+├── go.mod                      # Déclaration du module Go
+└── export.json                 # Fichier de données utilisé par les tests
 ```
 
-## Organisation
+## Tests
 
-Les différentes pages HTML correspondent aux différents écrans du projet.
+Pour exécuter les tests Go du projet :
 
-Le fichier `style.css` contient les styles communs aux pages afin de conserver une présentation cohérente sur l'ensemble du site.
-
-Le fichier `main.go` contient le serveur Go. Il permet notamment de servir les pages du site et de gérer les différentes routes API.
-
-Le fichier `go.mod` définit le module Go et ses dépendances.
-
-La navigation permet de passer d'un écran à l'autre grâce aux liens HTML.
-
-## Fonctionnalité Transports
-
-La page Transports utilise l'API PRIM d'Île-de-France Mobilités pour récupérer des informations actualisées sur le réseau de transports.
-
-Elle permet notamment de :
-
-- Rechercher un arrêt en Île-de-France.
-- Consulter les lignes de bus et de tramway à proximité du campus.
-- Consulter les lignes de RER et de train.
-- Afficher les arrêts situés à proximité du campus.
-- Consulter les prochains passages.
-- Afficher les perturbations du réseau.
-
-Les requêtes vers l'API sont effectuées côté serveur en Go afin de ne pas exposer la clé API dans le code HTML ou JavaScript.
-
-## Responsive
-
-L'interface est prévue pour être consultée sur ordinateur et sur téléphone.
-
-Les éléments sont organisés avec CSS, Flexbox et Grid afin de permettre une adaptation de la mise en page selon la largeur de l'écran.
-
-## Configuration de l'API
-
-La fonctionnalité Transports nécessite une clé API PRIM d'Île-de-France Mobilités.
-
-Cette clé doit être configurée dans une variable d'environnement nommée `PRIM_API_KEY`.
-
-Sous Windows PowerShell :
-
-```powershell
-$env:PRIM_API_KEY = "VOTRE_CLE_API"
+```bash
+go test ./...
 ```
 
-Cette commande doit être exécutée dans le même terminal que celui utilisé pour lancer le serveur Go.
+Pour obtenir davantage de détails sur l'exécution :
 
-Sans cette clé, les fonctionnalités liées aux transports ne pourront pas récupérer les données de l'API.
+```bash
+go test -v ./...
+```
+
+## Données et services externes
+
+Certaines fonctionnalités nécessitent une connexion Internet et dépendent de la disponibilité des API externes. En particulier, les transports utilisent la clé `PRIM_API_KEY`. Le projet contient également un fichier local `data/proximite.json` utilisé comme données de secours pour les transports lorsque la récupération distante échoue.
+
+Les données météo sont récupérées auprès d'Open-Meteo. Les recherches de restaurants s'appuient sur les services OpenStreetMap, notamment Overpass et Nominatim.
+
+## Équipe et contribution
+
+CampusLink est un projet réalisé dans un cadre de travail en équipe. Pour contribuer :
+
+1. Récupérer la dernière version du dépôt GitHub avant de commencer.
+2. Éviter de remplacer des fichiers déjà modifiés par d'autres membres.
+3. Lors de l'envoi des modifications, ne pousser que les nouveaux fichiers ou les fichiers réellement modifiés et validés.
+4. Ne pas envoyer une ancienne copie complète du dossier du projet, afin d'éviter d'écraser les versions plus récentes présentes sur GitHub.
+
+---
+
+**CampusLink — Toutes les informations utiles au campus, au même endroit.**
