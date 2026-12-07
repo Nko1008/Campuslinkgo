@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -54,6 +55,7 @@ type CentreRestaurant struct {
 }
 
 type Restaurant struct {
+	Type           string            `json:"type"`
 	ID             int64             `json:"id"`
 	Latitude       float64           `json:"lat"`
 	Longitude      float64           `json:"lon"`
@@ -174,11 +176,13 @@ func calculerAttenteNominatim(tempsEcoule time.Duration) time.Duration {
 }
 
 func interrogerNominatim(ville string) (*http.Response, error) {
+	return interrogerURLNominatim(construireURLNominatim(ville))
+}
 
+// Les routes search et lookup partagent la meme limitation de frequence.
+func interrogerURLNominatim(adresse string) (*http.Response, error) {
 	mutexNominatim.Lock()
 	defer mutexNominatim.Unlock()
-
-	adresse := construireURLNominatim(ville)
 
 	requete, err := http.NewRequest(
 		http.MethodGet,
@@ -270,6 +274,9 @@ func enregistrerCacheNominatim(ville string, latitude, longitude float64) {
 	}
 }
 
+// Erreur identifiable par le gestionnaire HTTP, distincte d’une panne API.
+var errVilleIntrouvable = errors.New("Ville introuvable")
+
 func geocoderVille(ville string) (float64, float64, error) {
 	ville = strings.TrimSpace(ville)
 
@@ -325,8 +332,12 @@ func geocoderVille(ville string) (float64, float64, error) {
 		return 0, 0, err
 	}
 
+	if resultat == nil {
+		return 0, 0, fmt.Errorf("Réponse Nominatim invalide : liste absente")
+	}
+
 	if !villeTrouvee(resultat) {
-		return 0, 0, fmt.Errorf("Ville introuvable : %s", ville)
+		return 0, 0, fmt.Errorf("%w : %s", errVilleIntrouvable, ville)
 	}
 
 	latitude, longitude, err := convertirCoordonnees(resultat[0])
@@ -807,4 +818,109 @@ func recupererRestaurantsParVilleAvecSecours(ville string, rayonMetres int) (Rep
 	defer func() { <-placesOverpassEurope }()
 
 	return recupererRestaurantsAvecBasculement(latitude, longitude, rayonMetres, adresseOverpassEurope, adresseOverpassSecours, delaiTentativeOverpass)
+}
+
+// --- Fiche individuelle : Nominatim Lookup ---
+
+var errIdentifiantRestaurantInvalide = errors.New("Identifiant du restaurant invalide")
+var errRestaurantIntrouvable = errors.New("Restaurant introuvable")
+
+// Seuls les champs utiles a la fiche sont conserves.
+type DetailRestaurant struct {
+	TypeOSM      string `json:"osm_type"`
+	ID           int64  `json:"osm_id"`
+	Nom          string `json:"name"`
+	Adresse      string `json:"display_name"`
+	Categorie    string `json:"category"`
+	TypeLieu     string `json:"type"`
+	Localisation struct {
+		Pays string `json:"country_code"`
+	} `json:"address"`
+	Informations struct {
+		Cuisine  string `json:"cuisine"`
+		Horaires string `json:"opening_hours"`
+	} `json:"extratags"`
+}
+
+// Un identifiant OSM doit toujours associer le type d'objet et son numero.
+func construireURLDetailRestaurant(typeOSM string, id int64) (string, error) {
+	prefixes := map[string]string{"node": "N", "way": "W", "relation": "R"}
+	prefixe, valide := prefixes[typeOSM]
+	if !valide || id <= 0 {
+		return "", errIdentifiantRestaurantInvalide
+	}
+	adresse, err := url.Parse(adresseNominatim)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasSuffix(adresse.Path, "/search") {
+		return "", fmt.Errorf("L'adresse Nominatim doit se terminer par /search")
+	}
+	adresse.Path = strings.TrimSuffix(adresse.Path, "/search") + "/lookup"
+	parametres := url.Values{}
+	parametres.Set("osm_ids", prefixe+strconv.FormatInt(id, 10))
+	parametres.Set("format", "jsonv2")
+	parametres.Set("addressdetails", "1")
+	parametres.Set("extratags", "1")
+	parametres.Set("accept-language", "fr")
+	adresse.RawQuery = parametres.Encode()
+	return adresse.String(), nil
+}
+
+type entreeDetailRestaurant struct {
+	Detail     DetailRestaurant
+	Expiration time.Time
+}
+
+var mutexDetailsRestaurants sync.Mutex
+var cacheDetailsRestaurants = make(map[string]entreeDetailRestaurant)
+
+// Consultation uniquement a la demande de l'utilisateur, pas de requetes
+// supplementaires pour chaque carte du catalogue.
+func recupererDetailRestaurant(typeOSM string, id int64) (DetailRestaurant, error) {
+	adresse, err := construireURLDetailRestaurant(typeOSM, id)
+	if err != nil {
+		return DetailRestaurant{}, err
+	}
+
+	mutexDetailsRestaurants.Lock()
+	defer mutexDetailsRestaurants.Unlock()
+	if entree, existe := cacheDetailsRestaurants[adresse]; existe && time.Now().Before(entree.Expiration) {
+		return entree.Detail, nil
+	}
+	reponse, err := interrogerURLNominatim(adresse)
+	if err != nil {
+		return DetailRestaurant{}, err
+	}
+	defer reponse.Body.Close()
+	if reponse.StatusCode == http.StatusNotFound {
+		return DetailRestaurant{}, errRestaurantIntrouvable
+	}
+	if !reponseNominatimValide(reponse) {
+		return DetailRestaurant{}, fmt.Errorf("Nominatim Lookup : HTTP %d", reponse.StatusCode)
+	}
+	var resultats []DetailRestaurant
+	if err := json.NewDecoder(reponse.Body).Decode(&resultats); err != nil {
+		return DetailRestaurant{}, err
+	}
+	for _, detail := range resultats {
+		if detail.ID != id || detail.TypeOSM != typeOSM || detail.TypeLieu != "restaurant" || detail.Categorie != "amenity" || !strings.EqualFold(detail.Localisation.Pays, "fr") {
+			continue
+		}
+		maintenant := time.Now()
+		for cle, entree := range cacheDetailsRestaurants {
+			if !maintenant.Before(entree.Expiration) {
+				delete(cacheDetailsRestaurants, cle)
+			}
+		}
+		if len(cacheDetailsRestaurants) >= 64 {
+			for cle := range cacheDetailsRestaurants {
+				delete(cacheDetailsRestaurants, cle)
+				break
+			}
+		}
+		cacheDetailsRestaurants[adresse] = entreeDetailRestaurant{Detail: detail, Expiration: maintenant.Add(10 * time.Minute)}
+		return detail, nil
+	}
+	return DetailRestaurant{}, errRestaurantIntrouvable
 }

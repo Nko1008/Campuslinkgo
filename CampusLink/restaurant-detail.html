@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Fiche restaurant - CampusLink</title>
+
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/restaurants.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+</head>
+
+<body>
+
+    <header>
+
+        <div class="header-contenu">
+
+            <a href="index.html" class="logo" aria-label="CampusLink, accueil">
+                CampusLink
+            </a>
+
+            <nav aria-label="Navigation principale">
+                <ul>
+                    <li><a href="index.html">Tableau de bord</a></li>
+                    <li><a href="salles.html">Salles</a></li>
+                    <li><a href="equipements.html">Équipements</a></li>
+                    <li><a href="incidents.html">Incidents</a></li>
+                    <li><a href="vie-alentour.html">Vie du campus</a></li>
+                    <li><a href="apropos.html">À propos</a></li>
+                </ul>
+            </nav>
+
+        </div>
+
+    </header>
+
+    <main class="restaurants-page">
+
+        <section class="restaurants-introduction">
+
+            <h1>Fiche détaillée du restaurant</h1>
+
+            <p>
+                Découvrez les informations disponibles sur cet établissement.
+            </p>
+
+        </section>
+
+        {{if .Erreur}}
+
+        <section class="restaurants-erreur" role="alert">
+
+            <h2>Fiche indisponible</h2>
+
+            <p>{{.Erreur}}</p>
+
+        </section>
+
+        {{else}}
+
+        <article class="restaurant-carte">
+
+            <h2>
+                {{if .Detail.Nom}}
+                    {{.Detail.Nom}}
+                {{else}}
+                    Restaurant
+                {{end}}
+            </h2>
+
+            <p>
+                <strong>Adresse :</strong>
+
+                {{if .Detail.Adresse}}
+                    {{.Detail.Adresse}}
+                {{else}}
+                    Non renseignée
+                {{end}}
+            </p>
+
+            <p>
+                <strong>Cuisine :</strong>
+
+                {{if .Detail.Informations.Cuisine}}
+                    {{cuisineFr .Detail.Informations.Cuisine}}
+                {{else}}
+                    Non renseignée
+                {{end}}
+            </p>
+
+            <p>
+                <strong>Horaires :</strong>
+
+                {{if .Detail.Informations.Horaires}}
+                    {{.Detail.Informations.Horaires}}
+                {{else}}
+                    Non renseignés
+                {{end}}
+            </p>
+
+            <p>
+                <strong>Identifiant OpenStreetMap :</strong>
+
+                {{.Detail.TypeOSM}} / {{.Detail.ID}}
+            </p>
+
+            <p>
+                Les informations dépendent des données
+                disponibles dans OpenStreetMap.
+            </p>
+
+        </article>
+
+        {{end}}
+
+        <section>
+
+            <a class="button" href="/restaurants">
+                Retour à la recherche de restaurants
+            </a>
+
+        </section>
+
+    </main>
+
+    <footer>
+
+        <div class="footer-contenu">
+
+            <section>
+
+                <h2>Nous joindre</h2>
+
+                <p>
+                    <a href="tel:+33100000000">
+                        01 00 00 00 00
+                    </a>
+                </p>
+
+                <p>
+                    <a href="mailto:contact@campuslink.fr">
+                        contact@campuslink.fr
+                    </a>
+                </p>
+
+            </section>
+
+            <section>
+
+                <h2>Réseaux</h2>
+
+                <div class="logos">
+
+                    <a
+                        href="https://www.instagram.com/"
+                        aria-label="CampusLink sur Instagram"
+                    >
+                        <img
+                            src="https://img.magnific.com/vecteurs-premium/icone-logo-vectoriel-instagram-logotype-medias-sociaux_901408-392.jpg?semt=ais_hybrid&w=740&q=80"
+                            alt="Instagram"
+                        >
+                    </a>
+
+                    <a
+                        href="mailto:contact@campuslink.fr"
+                        aria-label="Envoyer un email à CampusLink"
+                    >
+                        <img
+                            src="https://static.vecteezy.com/ti/vecteur-libre/p1/13948544-logo-gmail-sur-fond-blanc-transparent-gratuit-vectoriel.jpg"
+                            alt="Gmail"
+                        >
+                    </a>
+
+                </div>
+
+            </section>
+
+        </div>
+
+        <p>
+            Source : Nominatim —
+
+            <a href="https://www.openstreetmap.org/copyright"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                © OpenStreetMap contributors
+
+            </a>
+
+            — Licence ODbL.
+        </p>
+
+        <p class="copyright">
+            © 2026 CampusLink - Tous droits réservés.
+        </p>
+
+    </footer>
+
+</body>
+</html>
